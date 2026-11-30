@@ -116,7 +116,7 @@ CI: en cada push y pull request, GitHub Actions (.github/workflows/ci.yml) corre
 
 **Prioridad media:**
 
-- [ ] producto no se deshabilita al reservar totalmente el stock, solo muestra mensaje al momento de agregar al carrito, mejora UX (severidad media)
+- [x] producto no se deshabilita al reservar totalmente el stock, solo muestra mensaje al momento de agregar al carrito, mejora UX (severidad media)
 
 **Prioridad baja:**
 

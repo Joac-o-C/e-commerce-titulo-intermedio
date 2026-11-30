@@ -1,6 +1,7 @@
 import { useQueries } from '@tanstack/react-query'
 import { productsService } from '../../../services/products.service'
 import { useGuestCartStore } from '../../../store/cart.store'
+import { STOCK_REFRESH_INTERVAL } from '../../../lib/stock'
 
 /**
  * CU-11 (vista, Visitante): el store de invitado sólo guarda
@@ -9,7 +10,7 @@ import { useGuestCartStore } from '../../../store/cart.store'
  * ya existente) — un 404 ahí significa que el producto ya no está
  * publicado/activo (CU-11, flujo 6b).
  */
-export function useGuestCartView() {
+export function useGuestCartView(enabled = true) {
   const items = useGuestCartStore((s) => s.items)
   const productIds = [...new Set(items.map((i) => i.productId))]
 
@@ -17,6 +18,8 @@ export function useGuestCartView() {
     queries: productIds.map((id) => ({
       queryKey: ['product', id],
       queryFn: () => productsService.detail(id),
+      enabled,
+      refetchInterval: STOCK_REFRESH_INTERVAL,
       retry: false,
     })),
   })
