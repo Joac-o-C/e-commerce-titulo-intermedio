@@ -1,6 +1,7 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { productsService } from '../../../services/products.service'
 import type { ProductListFilters } from '../../../types/product.types'
+import { STOCK_REFRESH_INTERVAL } from '../../../lib/stock'
 
 const PAGE_SIZE = 24
 
@@ -13,6 +14,7 @@ export function useProducts(filters: ProductListFilters) {
     queryKey: ['products', filters],
     queryFn: ({ pageParam }) => productsService.list(filters, pageParam),
     initialPageParam: 0,
+    refetchInterval: STOCK_REFRESH_INTERVAL,
     // Mientras llega el resultado de un filtro nuevo se siguen mostrando los
     // productos anteriores (atenuados) en vez de vaciar la grilla.
     placeholderData: keepPreviousData,

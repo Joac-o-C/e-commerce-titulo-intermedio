@@ -133,6 +133,37 @@ describe('Checkout y pago (e2e)', () => {
     await app.close();
   });
 
+  it('refleja en el catálogo y el carrito que todo el stock está reservado, y vuelve a estar disponible al liberarlo', async () => {
+    const before = await request(app.getHttpServer()).get(`/products/${product.id}`).expect(200);
+    expect(before.body).toMatchObject({ stockAvailable: 10, isOutOfStock: false });
+
+    const { preferenceId } = await checkout(10);
+    expect(await stockOf()).toEqual({ total: 10, reserved: 10 });
+
+    const detail = await request(app.getHttpServer()).get(`/products/${product.id}`).expect(200);
+    expect(detail.body).toMatchObject({ stockAvailable: 0, isOutOfStock: true });
+    expect(detail.body.variants[0]).toMatchObject({ stockAvailable: 0, isOutOfStock: true });
+    const catalog = await request(app.getHttpServer()).get('/products').query({ search: product.name }).expect(200);
+    expect(catalog.body.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: product.id, stockAvailable: 0, isOutOfStock: true }),
+    ]));
+    const guest = await request(app.getHttpServer()).post('/cart/guest/resolve-item')
+      .send({ variantId: variant.id, quantity: 1, alreadyInCart: 0 }).expect(201);
+    expect(guest.body).toMatchObject({ outcome: 'insufficient_stock', maxAvailable: 0 });
+    const customer = await request(app.getHttpServer()).post('/cart/items').set(auth())
+      .send({ variantId: variant.id, quantity: 1 }).expect(409);
+    expect(customer.body).toMatchObject({ code: 'INSUFFICIENT_STOCK', maxAvailable: 0 });
+
+    await pay(preferenceId, 'rejected');
+    expect(await stockOf()).toEqual({ total: 10, reserved: 0 });
+    const restored = await request(app.getHttpServer()).get(`/products/${product.id}`).expect(200);
+    expect(restored.body).toMatchObject({ stockAvailable: 10, isOutOfStock: false });
+    const restoredCatalog = await request(app.getHttpServer()).get('/products').query({ search: product.name }).expect(200);
+    expect(restoredCatalog.body.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: product.id, stockAvailable: 10, isOutOfStock: false }),
+    ]));
+  });
+
   it('CU-03 → CU-05: compra aprobada deja el pedido "pagado" y descuenta el stock en firme', async () => {
     const { orderId, preferenceId } = await checkout(2);
     expect(await orderStatus(orderId)).toBe(OrderStatus.PENDIENTE_PAGO);
