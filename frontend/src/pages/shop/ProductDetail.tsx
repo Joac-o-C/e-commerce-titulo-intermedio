@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import { useProductDetail } from '../../features/catalog/hooks/useProductDetail'
 import { useCartMutations } from '../../features/cart/hooks/useCartMutations'
@@ -15,6 +16,7 @@ import { useToastStore } from '../../store/toast.store'
 /** CU-09 Ver detalle de producto. */
 export function ProductDetail() {
   const { id } = useParams<{ id: string }>()
+  const queryClient = useQueryClient()
   const { data: product, isLoading, isError } = useProductDetail(id)
   const isAuthenticated = useAuthStore((s) => s.status === 'authenticated')
   const { addItem } = useCartMutations()
@@ -29,9 +31,18 @@ export function ProductDetail() {
   const [excessPrompt, setExcessPrompt] = useState<{ requested: number; max: number } | null>(null)
   const [adding, setAdding] = useState(false)
   const showToast = useToastStore((s) => s.show)
+  const selectedVariant = product?.variants.find((variant) => variant.id === selectedVariantId)
+    ?? product?.variants.find((variant) => !variant.isOutOfStock)
+    ?? product?.variants[0]
+  const availabilityKey = `${selectedVariant?.id ?? ''}:${selectedVariant?.isOutOfStock ?? false}`
+  const [previousAvailability, setPreviousAvailability] = useState(availabilityKey)
+  if (previousAvailability !== availabilityKey) {
+    setPreviousAvailability(availabilityKey)
+    if (selectedVariant?.isOutOfStock) setExcessPrompt(null)
+  }
 
   if (isLoading) return <ProductDetailSkeleton />
-  if (isError || !product) {
+  if (isError || !product || !selectedVariant) {
     // CU-09 (flujo 2a): producto inexistente o no publicado.
     return (
       <main className="px-4 py-16 text-center">
@@ -44,17 +55,20 @@ export function ProductDetail() {
   }
 
   const hasVariantSelector = product.variants.length > 1
-  const selectedVariant =
-    product.variants.find((v) => v.id === selectedVariantId) ?? product.variants[0]
-
   const requestQuantity = (value: number) => {
     if (value < 1 || !Number.isInteger(value)) return
-    if (value > selectedVariant.stockAvailable) {
+    if (value > selectedVariant.stockAvailable && value >= quantity) {
       setExcessPrompt({ requested: value, max: selectedVariant.stockAvailable })
       return
     }
     setExcessPrompt(null)
     setQuantity(value)
+  }
+
+  const handleInsufficientStock = (max: number) => {
+    setExcessPrompt({ requested: quantity, max })
+    void queryClient.invalidateQueries({ queryKey: ['product', id] })
+    void queryClient.invalidateQueries({ queryKey: ['products'] })
   }
 
   /** @usecase CU-02 Agregar producto al carrito */
@@ -82,7 +96,7 @@ export function ProductDetail() {
       const data = (err as { response?: { data?: InsufficientStockError } })?.response?.data
       // CU-02 (flujo 3a): informar el máximo, nunca ajustar solo.
       if (data?.code === 'INSUFFICIENT_STOCK') {
-        setExcessPrompt({ requested: quantity, max: data.maxAvailable })
+        handleInsufficientStock(data.maxAvailable)
       }
     }
   }
@@ -96,7 +110,7 @@ export function ProductDetail() {
       quantity,
     )
     if (result.outcome === 'insufficient_stock') {
-      setExcessPrompt({ requested: quantity, max: result.maxAvailable ?? 0 })
+      handleInsufficientStock(result.maxAvailable ?? 0)
     } else if (result.outcome === 'ok') {
       notifyAdded()
     }
@@ -199,13 +213,20 @@ export function ProductDetail() {
               max={selectedVariant.stockAvailable}
               disabled={selectedVariant.isOutOfStock}
             />
-            {excessPrompt && (
+            {quantity > selectedVariant.stockAvailable && !selectedVariant.isOutOfStock && (
+              <p className="mt-2 text-sm text-amber-700" role="status">
+                El stock disponible cambió. Reducí la cantidad a {selectedVariant.stockAvailable} o menos.
+              </p>
+            )}
+            {excessPrompt && !selectedVariant.isOutOfStock && (
               <div className="mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-sm">
                 <p>
-                  Sólo quedan {excessPrompt.max} unidades disponibles (pediste {excessPrompt.requested}).
+                  {excessPrompt.max === 0
+                    ? 'No podés agregar más unidades de esta variante al carrito.'
+                    : `Sólo quedan ${excessPrompt.max} unidades disponibles (pediste ${excessPrompt.requested}).`}
                 </p>
                 <div className="mt-2 flex gap-3">
-                  <button
+                  {excessPrompt.max > 0 && <button
                     type="button"
                     className="underline"
                     onClick={() => {
@@ -214,7 +235,7 @@ export function ProductDetail() {
                     }}
                   >
                     Dejar en {excessPrompt.max}
-                  </button>
+                  </button>}
                   <button type="button" className="underline" onClick={() => setExcessPrompt(null)}>
                     Cancelar
                   </button>
@@ -227,7 +248,7 @@ export function ProductDetail() {
           <div className="sticky bottom-0 -mx-4 mt-6 border-t border-neutral-200 bg-white/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
             <button
               type="button"
-              disabled={selectedVariant.isOutOfStock || !!excessPrompt || adding}
+              disabled={selectedVariant.isOutOfStock || quantity > selectedVariant.stockAvailable || !!excessPrompt || adding}
               onClick={handleAddToCart}
               className="flex w-full items-center justify-center gap-2 rounded bg-primary hover:bg-primary-hover py-3 font-medium text-on-primary disabled:opacity-50"
             >

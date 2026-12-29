@@ -327,6 +327,30 @@ describe('ProductsService', () => {
   });
 
   describe('CU-09 Ver detalle de producto', () => {
+    it('descuenta las reservas al calcular la disponibilidad de cada variante y del producto', async () => {
+      productRepo.findOne.mockResolvedValue(baseProduct({
+        variants: [variant('s', 'S', { stockTotal: 5, stockReserved: 5 }), variant('m', 'M', { stockTotal: 5, stockReserved: 3 })],
+      }));
+
+      const detail = await service.findPublicDetail('product-1');
+
+      expect(detail.stockAvailable).toBe(2);
+      expect(detail.isOutOfStock).toBe(false);
+      expect(detail.variants).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: 's', stockAvailable: 0, isOutOfStock: true }),
+        expect.objectContaining({ id: 'm', stockAvailable: 2, isOutOfStock: false }),
+      ]));
+    });
+
+    it('marca el producto sin stock cuando todas sus unidades están reservadas', async () => {
+      productRepo.findOne.mockResolvedValue(baseProduct({ variants: [variant('s', 'S', { stockTotal: 5, stockReserved: 5 })] }));
+
+      const detail = await service.findPublicDetail('product-1');
+
+      expect(detail).toMatchObject({ stockAvailable: 0, isOutOfStock: true });
+      expect(detail.variants[0]).toMatchObject({ stockAvailable: 0, isOutOfStock: true });
+    });
+
     it('muestra las variantes vigentes en el orden fijado por el Administrador', async () => {
       productRepo.findOne.mockResolvedValue(
         baseProduct({

@@ -15,11 +15,11 @@ export function Cart() {
   const isAuthenticated = useAuthStore((s) => s.status === 'authenticated')
   const [confirmClear, setConfirmClear] = useState(false)
 
-  const { data: cart, isLoading: cartLoading } = useCart()
+  const { data: cart, isLoading: cartLoading } = useCart(true)
   const { updateItem, removeItem, clear } = useCartMutations()
 
   const guest = useGuestCart()
-  const guestView = useGuestCartView()
+  const guestView = useGuestCartView(!isAuthenticated)
 
   /**
    * CU-11: el selector ya no deja pasar del stock disponible (el + se

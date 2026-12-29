@@ -1,0 +1,1 @@
+export const STOCK_REFRESH_INTERVAL = 15_000
