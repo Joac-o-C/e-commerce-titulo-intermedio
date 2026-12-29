@@ -7,6 +7,9 @@ La estructura general del proyecto es la siguiente:
 
 ```text
 root/
+├── init.sh / init.bat                  # Levantan todo (Linux / Windows)
+├── scripts/
+│   └── init.mjs                        # Lógica de init y troubleshooting
 ├── backend/
 │   ├── src/
 │   │   ├── main.ts                     # Punto de entrada de NestJS
@@ -54,6 +57,17 @@ root/
 
 # comandos para levantar todo
 
+Necesitás Docker y Node 24. Desde la raíz del repo:
+
+- Linux: `./init.sh`
+- Windows: `init.bat` (o doble clic)
+
+Sirve para la primera vez y para el día a día: crea los .env que falten, levanta los contenedores, instala dependencias, corre migraciones y seed, y deja corriendo back y front (Ctrl+C corta los dos). La primera vez pide una contraseña para el admin de demo; con Enter se saltea el seed.
+
+Si algo falla, hay una guía de problemas comunes en los comentarios de `scripts/init.mjs`.
+
+## a mano (alternativa)
+
 docker compose up -d (si no funciona probar agregar --build) en main, back y front
 
 back: 
@@ -91,7 +105,7 @@ CI: en cada push y pull request, GitHub Actions (.github/workflows/ci.yml) corre
 
 - [ ] filtros en pestaña stock de admin
 - [ ] revisar penalización de tiempo por intentos fallidos de inicio de sesión
-- [ ] ejecutable init para linux/windows que ejecute los comandos de iniciacion
+- [x] ejecutable init para linux/windows que ejecute los comandos de iniciacion
 - [ ] optimización codebase teniendo en cuenta SOLID, GRASP y patrones diseño.
 
 **UX/UI:**

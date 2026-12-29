@@ -1,0 +1,3 @@
+# Los lanzadores necesitan el fin de línea de su sistema.
+init.sh text eol=lf
+init.bat text eol=crlf
