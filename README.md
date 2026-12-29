@@ -135,4 +135,4 @@ CI: en cada push y pull request, GitHub Actions (.github/workflows/ci.yml) corre
 **Prioridad baja:**
 
 - [ ] bugfix hover catálogo: ubuntu linux firefox (el zoom de la imagen y la sombra de las tarjetas funcionan con la pantalla táctil pero no con el mouse; ver `frontend/src/components/catalog/ProductCard.tsx`) (severidad baja)
-- [ ] el mensaje de bloqueo de cuenta se stackea, limitar a uno (inicio de sesión) (severidad baja)
+- [x] el mensaje de bloqueo de cuenta se stackea, limitar a uno (inicio de sesión) (severidad baja)

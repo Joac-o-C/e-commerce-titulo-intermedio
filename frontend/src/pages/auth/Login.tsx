@@ -50,7 +50,7 @@ export function Login() {
       // CU-06 (flujos 5a/6a/7a/7b): mensaje genérico salvo el bloqueo
       // temporal, que además se avisa con un toast.
       const { message, locked } = loginErrorMessage(err)
-      if (locked) showToast(message, 'warning')
+      if (locked) showToast(message, 'warning', undefined, 'login-locked')
       setServerError(message)
       return
     }

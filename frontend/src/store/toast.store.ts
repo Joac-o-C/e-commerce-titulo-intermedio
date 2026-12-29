@@ -13,11 +13,13 @@ export interface Toast {
   message: string
   tone: ToastTone
   action?: ToastAction
+  /** Identifica avisos repetibles: uno nuevo reemplaza al que tenga la misma clave. */
+  key?: string
 }
 
 interface ToastState {
   toasts: Toast[]
-  show: (message: string, tone?: ToastTone, action?: ToastAction) => void
+  show: (message: string, tone?: ToastTone, action?: ToastAction, key?: string) => void
   dismiss: (id: number) => void
 }
 
@@ -29,9 +31,10 @@ let nextId = 0
 /** Avisos temporales globales; los renderiza `Toaster` (dentro de `Layout`). */
 export const useToastStore = create<ToastState>((set, get) => ({
   toasts: [],
-  show: (message, tone = 'info', action) => {
+  show: (message, tone = 'info', action, key) => {
     const id = ++nextId
-    set({ toasts: [...get().toasts, { id, message, tone, action }] })
+    const others = key ? get().toasts.filter((t) => t.key !== key) : get().toasts
+    set({ toasts: [...others, { id, message, tone, action, key }] })
     setTimeout(() => get().dismiss(id), tone === 'warning' ? WARNING_DURATION_MS : TOAST_DURATION_MS)
   },
   dismiss: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),

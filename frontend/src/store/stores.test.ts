@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GuestCartItem } from '../types/cart.types'
 import { useAuthStore } from './auth.store'
 import { useGuestCartStore } from './cart.store'
+import { useToastStore } from './toast.store'
 
 describe('useAuthStore', () => {
   it('decodifica id y rol del payload del access token', () => {
@@ -66,5 +67,45 @@ describe('useGuestCartStore (carrito de Visitante)', () => {
     useGuestCartStore.getState().setItem(item('v-1', 2))
 
     expect(JSON.parse(localStorage.getItem('guest-cart')!).state.items).toEqual([item('v-1', 2)])
+  })
+})
+
+describe('useToastStore', () => {
+  const messages = () => useToastStore.getState().toasts.map((t) => t.message)
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    useToastStore.setState({ toasts: [] })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('un aviso con la misma clave reemplaza al anterior', () => {
+    const { show } = useToastStore.getState()
+    show('12 minutos', 'warning', undefined, 'login-locked')
+    show('11 minutos', 'warning', undefined, 'login-locked')
+
+    expect(messages()).toEqual(['11 minutos'])
+  })
+
+  it('el reemplazo dura su tiempo completo aunque venza el del anterior', () => {
+    const { show } = useToastStore.getState()
+    show('primero', 'warning', undefined, 'login-locked')
+    vi.advanceTimersByTime(5000)
+    show('segundo', 'warning', undefined, 'login-locked')
+
+    vi.advanceTimersByTime(7999)
+    expect(messages()).toEqual(['segundo'])
+    vi.advanceTimersByTime(1)
+    expect(messages()).toEqual([])
+  })
+
+  it('sin clave, o con claves distintas, se apilan', () => {
+    const { show } = useToastStore.getState()
+    show('a')
+    show('a')
+    show('b', 'info', undefined, 'x')
+    show('c', 'info', undefined, 'y')
+
+    expect(messages()).toEqual(['a', 'a', 'b', 'c'])
   })
 })
