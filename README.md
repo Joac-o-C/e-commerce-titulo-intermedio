@@ -110,7 +110,8 @@ CI: en cada push y pull request, GitHub Actions (.github/workflows/ci.yml) corre
 
 **UX/UI:**
 
-- [ ] decidir tema con equipo
+- [x] decidir tema con equipo
+- [ ] agregar botones en admin/returns y admin/orders, ver ux
 
 **Seguridad:**
 
