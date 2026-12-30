@@ -1,12 +1,13 @@
 import { apiClient } from './api-client'
 import type { AdjustStockInput, StockListPage, StockMovementRecord } from '../types/stock.types'
 
-interface StockQuery {
+export interface StockQuery {
+  search?: string
   productId?: string
   categoryId?: string
   onlyLowStock?: boolean
   onlyOutOfStock?: boolean
-  offset?: number
+  page?: number
 }
 
 export const adminStockService = {

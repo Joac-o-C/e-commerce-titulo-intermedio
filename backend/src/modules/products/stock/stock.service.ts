@@ -33,13 +33,19 @@ export class StockService {
 
   /** @usecase CU-18 Gestionar stock (paso 2: listado) */
   async list(query: QueryStockDto) {
-    const offset = query.offset ?? 0;
     const qb = this.variantRepo
       .createQueryBuilder('variant')
       .innerJoinAndSelect('variant.product', 'product')
       .where('product.isActive = true')
       .andWhere('variant.isActive = true');
 
+    const search = query.search?.trim();
+    if (search) {
+      // Por SKU trae sólo esa variante; por nombre o marca, todas las del producto.
+      qb.andWhere('(product.name ILIKE :search OR product.brand ILIKE :search OR variant.sku ILIKE :search)', {
+        search: `%${search}%`,
+      });
+    }
     if (query.productId) qb.andWhere('product.id = :productId', { productId: query.productId });
     if (query.categoryId) {
       // Mismo criterio que el catálogo (CU-04): la categoría incluye sus subcategorías.
@@ -59,12 +65,25 @@ export class StockService {
     }
 
     const total = await qb.clone().getCount();
-    const variants = await qb.orderBy('product.name', 'ASC').addOrderBy('product.id').addOrderBy('variant.position', 'ASC').offset(offset).limit(STOCK_PAGE_SIZE).getMany();
+    const totalPages = Math.ceil(total / STOCK_PAGE_SIZE);
+    // Un ajuste puede sacar del filtro al último ítem de la última página:
+    // en ese caso se devuelve la última que exista.
+    const page = Math.min(query.page ?? 1, Math.max(totalPages, 1));
+    const variants = await qb
+      .orderBy('product.name', 'ASC')
+      .addOrderBy('product.id')
+      .addOrderBy('variant.position', 'ASC')
+      // Desempate: sin un orden total, una variante podría repetirse entre páginas.
+      .addOrderBy('variant.id')
+      .offset((page - 1) * STOCK_PAGE_SIZE)
+      .limit(STOCK_PAGE_SIZE)
+      .getMany();
 
     return {
       items: variants.map((v) => this.toStockItem(v)),
+      page,
       total,
-      hasMore: offset + variants.length < total,
+      totalPages,
     };
   }
 

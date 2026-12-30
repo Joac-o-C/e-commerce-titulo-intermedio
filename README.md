@@ -103,7 +103,7 @@ CI: en cada push y pull request, GitHub Actions (.github/workflows/ci.yml) corre
 
 **Desarrollo general:**
 
-- [ ] filtros en pestaña stock de admin
+- [x] filtros en pestaña stock de admin
 - [ ] revisar penalización de tiempo por intentos fallidos de inicio de sesión
 - [x] ejecutable init para linux/windows que ejecute los comandos de iniciacion
 - [ ] optimización codebase teniendo en cuenta SOLID, GRASP y patrones diseño.

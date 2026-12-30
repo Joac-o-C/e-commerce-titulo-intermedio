@@ -22,8 +22,10 @@ export interface StockItem {
 
 export interface StockListPage {
   items: StockItem[]
+  /** Puede ser menor a la pedida si esa página ya no existe. */
+  page: number
   total: number
-  hasMore: boolean
+  totalPages: number
 }
 
 export interface AdjustStockInput {

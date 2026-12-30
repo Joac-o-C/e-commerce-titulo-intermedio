@@ -1,8 +1,13 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { adminStockService } from '../../services/admin-stock.service'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { adminCategoriesService } from '../../services/admin-categories.service'
+import { adminStockService, type StockQuery } from '../../services/admin-stock.service'
+import { Pagination } from '../../components/ui/Pagination'
 import { Table } from '../../components/ui/Table'
 import { formatDateTime } from '../../features/orders/order-labels'
+import { useDebouncedValue } from '../../hooks/useDebouncedValue'
+import { plural } from '../../lib/format'
 import type { AdjustStockInput, ManualStockMovementType, StockItem, StockMovementType } from '../../types/stock.types'
 
 function extractErrorMessage(err: unknown, fallback: string): string {
@@ -26,16 +31,75 @@ const MOVEMENT_LABELS: Record<StockMovementType, string> = {
   venta: 'Venta (pedido pagado)',
 }
 
-/** CU-18 Gestionar stock (admin). */
+const FILTER_CLASSES = 'rounded border border-neutral-300 px-2 py-1.5'
+
+/** CU-18 Gestionar stock (admin). Filtros y página van en la URL, como en Pedidos. */
 export function AdminStock() {
   const queryClient = useQueryClient()
-  const [onlyLowStock, setOnlyLowStock] = useState(false)
-  const [onlyOutOfStock, setOnlyOutOfStock] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const search = params.get('search') ?? ''
+  const categoryId = params.get('categoryId') ?? ''
+  const status = params.get('status') ?? ''
+  const hasFilters = !!(search || categoryId || status)
 
-  const { data: page, isLoading } = useQuery({
-    queryKey: ['admin', 'stock', { onlyLowStock, onlyOutOfStock }],
-    queryFn: () => adminStockService.list({ onlyLowStock, onlyOutOfStock }),
+  const filters: StockQuery = {
+    page: Number(params.get('page')) || 1,
+    ...(search ? { search } : {}),
+    ...(categoryId ? { categoryId } : {}),
+    ...(status === 'low' ? { onlyLowStock: true } : {}),
+    ...(status === 'out' ? { onlyOutOfStock: true } : {}),
+  }
+
+  const { data: page, isLoading, isError, isPlaceholderData } = useQuery({
+    queryKey: ['admin', 'stock', filters],
+    queryFn: () => adminStockService.list(filters),
+    placeholderData: keepPreviousData,
   })
+  const { data: categories } = useQuery({
+    queryKey: ['admin', 'categories'],
+    queryFn: () => adminCategoriesService.tree(),
+  })
+
+  /** Cambiar un filtro vuelve a la página 1. */
+  const setFilter = (key: 'search' | 'categoryId' | 'status', value: string, options?: { replace?: boolean }) => {
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      next.delete('page')
+      if (value) next.set(key, value)
+      else next.delete(key)
+      return next
+    }, options)
+  }
+
+  const goToPage = (nextPage: number) => {
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      next.set('page', String(nextPage))
+      return next
+    })
+  }
+
+  // La búsqueda pasa a la URL al dejar de tipear; `replace` evita una entrada
+  // del historial por cada pausa.
+  const [searchText, setSearchText] = useState(search)
+  const debouncedSearch = useDebouncedValue(searchText)
+  useEffect(() => {
+    if (debouncedSearch.trim() !== search) setFilter('search', debouncedSearch.trim(), { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo reacciona al texto ya estabilizado
+  }, [debouncedSearch])
+
+  // Si la URL cambió por fuera del buscador ("Limpiar", "atrás", el link del
+  // menú), el texto la sigue.
+  const [lastSearch, setLastSearch] = useState(search)
+  if (search !== lastSearch) {
+    setLastSearch(search)
+    if (search !== debouncedSearch.trim()) setSearchText(search)
+  }
+
+  const clearFilters = () => {
+    setSearchText('')
+    setParams(new URLSearchParams())
+  }
 
   const [adjusting, setAdjusting] = useState<StockItem | null>(null)
   const [adjustForm, setAdjustForm] = useState<AdjustStockInput>({
@@ -81,34 +145,66 @@ export function AdminStock() {
     <main className="mx-auto max-w-5xl px-4 py-8">
       <h1 className="text-2xl font-semibold text-neutral-800">Stock</h1>
 
-      <div className="mt-4 flex gap-4 text-sm">
-        <label className="flex items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-end gap-3 rounded-lg border border-neutral-200 bg-white p-4 text-sm">
+        <label className="flex min-w-48 flex-1 flex-col gap-1">
+          <span className="text-neutral-600">Buscar</span>
           <input
-            type="checkbox"
-            checked={onlyLowStock}
-            onChange={(e) => setOnlyLowStock(e.target.checked)}
+            type="search"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            placeholder="Producto, marca o SKU"
+            className={FILTER_CLASSES}
           />
-          Sólo stock bajo
         </label>
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={onlyOutOfStock}
-            onChange={(e) => setOnlyOutOfStock(e.target.checked)}
-          />
-          Sólo sin stock
+        <label className="flex flex-col gap-1">
+          <span className="text-neutral-600">Categoría</span>
+          <select
+            value={categoryId}
+            onChange={(e) => setFilter('categoryId', e.target.value)}
+            className={FILTER_CLASSES}
+          >
+            <option value="">Todas</option>
+            {categories?.flatMap((parent) => [
+              <option key={parent.id} value={parent.id}>
+                {parent.name}
+              </option>,
+              ...parent.children.map((child) => (
+                <option key={child.id} value={child.id}>
+                  {`\u00a0\u00a0\u00a0${child.name}`}
+                </option>
+              )),
+            ])}
+          </select>
         </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-neutral-600">Estado</span>
+          <select value={status} onChange={(e) => setFilter('status', e.target.value)} className={FILTER_CLASSES}>
+            <option value="">Todos</option>
+            <option value="low">Stock bajo</option>
+            <option value="out">Sin stock</option>
+          </select>
+        </label>
+        {hasFilters && (
+          <button type="button" onClick={clearFilters} className="rounded border border-neutral-300 px-3 py-1.5">
+            Limpiar
+          </button>
+        )}
       </div>
 
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
 
-      <div className="mt-4 rounded-lg bg-white p-4 shadow">
+      {page && <p className="mt-4 text-sm text-neutral-500">{plural(page.total, 'variante', 'variantes')}</p>}
+
+      <div className={`mt-2 rounded-lg bg-white p-4 shadow ${isPlaceholderData ? 'opacity-60' : ''}`}>
         {isLoading ? (
           <p>Cargando…</p>
+        ) : isError ? (
+          <p className="text-red-600">No pudimos cargar el stock.</p>
         ) : (
           <Table
             rows={page?.items ?? []}
             rowKey={(r) => r.variantId}
+            emptyMessage={hasFilters ? 'Ninguna variante coincide con los filtros' : undefined}
             columns={[
               { header: 'Producto', render: (r) => r.productName },
               { header: 'SKU', render: (r) => r.sku },
@@ -157,6 +253,12 @@ export function AdminStock() {
           />
         )}
       </div>
+
+      {page && (
+        <div className="mt-3">
+          <Pagination page={page.page} totalPages={page.totalPages} onChange={goToPage} />
+        </div>
+      )}
 
       {adjusting && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">

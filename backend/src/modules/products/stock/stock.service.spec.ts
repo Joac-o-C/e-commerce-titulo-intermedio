@@ -53,6 +53,31 @@ describe('StockService', () => {
     service = moduleRef.get(StockService);
   });
 
+  describe('CU-18 Gestionar stock (paso 2: paginación del listado)', () => {
+    const queryBuilder = (total: number) => {
+      const qb: Record<string, ReturnType<typeof vi.fn>> = {};
+      for (const method of ['innerJoinAndSelect', 'where', 'andWhere', 'orderBy', 'addOrderBy', 'offset', 'limit', 'clone']) {
+        qb[method] = vi.fn(() => qb);
+      }
+      qb.getCount = vi.fn().mockResolvedValue(total);
+      qb.getMany = vi.fn().mockResolvedValue([]);
+      variantRepo.createQueryBuilder.mockReturnValue(qb);
+      return qb;
+    };
+
+    it.each([
+      { caso: 'sin página pide la primera', page: undefined, total: 120, expected: { page: 1, totalPages: 3 }, offset: 0 },
+      { caso: 'página intermedia', page: 2, total: 120, expected: { page: 2, totalPages: 3 }, offset: 50 },
+      { caso: 'página inexistente: devuelve la última', page: 9, total: 100, expected: { page: 2, totalPages: 2 }, offset: 50 },
+      { caso: 'sin resultados', page: 3, total: 0, expected: { page: 1, totalPages: 0 }, offset: 0 },
+    ])('$caso', async ({ page, total, expected, offset }) => {
+      const qb = queryBuilder(total);
+
+      expect(await service.list({ page })).toMatchObject({ ...expected, total });
+      expect(qb.offset).toHaveBeenCalledWith(offset);
+    });
+  });
+
   describe('CU-18 Gestionar stock', () => {
     it('reposición: suma la cantidad al stock total', async () => {
       variantRepo.findOne.mockResolvedValue(baseVariant({ stockTotal: 10 }));
