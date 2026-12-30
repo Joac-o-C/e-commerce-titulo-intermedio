@@ -109,7 +109,13 @@ export class RefundsService {
       await this.audit(PaymentAuditEvent.REEMBOLSO_SOLICITADO, refund, { externalRefundId: result.id, status: result.status });
     }
     // MercadoPago suele aprobar los reembolsos de tarjeta en el acto.
-    await this.applyGatewayResult({ ...refund, externalRefundId: result.id }, result);
+    // Ojo con `refund` desde acá:
+    // - Se modifica sólo en memoria. No hacer `save(refund)`: pisaría el id sin
+    //   las condiciones del update de arriba, que cubren la concurrencia.
+    // - Puede no coincidir con la base: si el update no afectó filas (otro
+    //   proceso llegó antes), igual queda con este id.
+    refund.externalRefundId = result.id;
+    await this.applyGatewayResult(refund, result);
   }
 
   /**

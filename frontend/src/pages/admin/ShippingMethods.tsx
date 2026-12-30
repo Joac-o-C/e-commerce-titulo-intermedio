@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Table, type TableColumn } from '../../components/ui/Table'
@@ -40,9 +40,10 @@ export function AdminShippingMethods() {
     register,
     handleSubmit,
     reset,
-    watch,
+    control,
     formState: { errors },
   } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: empty })
+  const cost = useWatch({ control, name: 'cost' })
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['admin', 'shipping-methods'] })
   const done = (message: string) => {
@@ -98,7 +99,7 @@ export function AdminShippingMethods() {
   }
 
   const activeCount = methods?.filter((m) => m.isActive).length ?? 0
-  const costChanged = editing !== null && Number(watch('cost').replace(',', '.')) !== Number(editing.cost)
+  const costChanged = editing !== null && Number(cost.replace(',', '.')) !== Number(editing.cost)
 
   const columns: TableColumn<AdminShippingMethod>[] = [
     {
